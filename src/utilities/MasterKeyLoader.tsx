@@ -1,6 +1,6 @@
 import { ChangeEvent, useCallback, useEffect, useState } from "react";
 import UploadButton from "../components/UploadButton";
-import { certificates, forgePrivateKey } from 'millegrilles.cryptography';
+import { certificates } from 'millegrilles.cryptography';
 
 type MasterKeyProps = {
     // children?: React.ReactElement,
@@ -62,19 +62,30 @@ function LoadKey(props: LoadKeyProps) {
     }, [setEncryptedKey]);
 
     useEffect(()=>{
-        if(password && encryptedKey) {
+        if(!(password && encryptedKey)) return;
+
+        // Decryption is async, so the effect can be re-entered with a newer password or
+        // a different key file while the previous attempt is still running: ignore the
+        // result of a superseded attempt instead of overwriting it with stale key bytes.
+        let superseded = false;
+
+        (async ()=>{
             try {
-                let decryptedKey = forgePrivateKey.loadEd25519PrivateKey(encryptedKey.racine.cleChiffree, {password, pemout: true});
+                // The old `loadEd25519PrivateKey({pemout})` option was never used here, the raw seed is all we need.
+                let decryptedKeyBytes = await certificates.loadPrivateKeyEd25519(encryptedKey.racine.cleChiffree, password);
+                if(superseded) return;
                 setInvalid(false);
                 setPassword('');
                 setEncryptedKey(null);
-                let decryptedKeyBytes = decryptedKey.privateKeyBytes;
                 onChange({file: encryptedKey, key: decryptedKeyBytes});
             } catch(err) {
+                if(superseded) return;
                 console.error("Error decrypting key: ", err);
                 setInvalid(true);
             }
-        }
+        })();
+
+        return ()=>{ superseded = true; };
     }, [password, encryptedKey, setInvalid, onChange, setEncryptedKey, setPassword]);
 
     return (
