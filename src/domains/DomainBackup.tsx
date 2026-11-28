@@ -5,6 +5,9 @@ import useConnectionStore from '../connectionStore';
 import { DomainBackupInformation, FilehostBackupInformation } from '../workers/connection.worker';
 import { sortDomains } from './DomainList';
 import { formatDate } from '../utilities/dateUtils';
+import useFilehostStore from '../filehosting/filehostingStore';
+import useInstanceStore from '../instances/instanceStore';
+import { mapInstancesById } from '../filehosting/FileHosting';
 
 function DomainBackup() {
 
@@ -38,8 +41,30 @@ export default DomainBackup;
 export function FilehostBackupList() {
     let workers = useWorkers();
     let ready = useConnectionStore(state=>state.connectionAuthenticated);
+    const filehosts = useFilehostStore(state => state.filehosts);
+    const setFilehosts = useFilehostStore(state => state.setFilehosts);
+    const instances = useInstanceStore(state => state.instances);
+    const instancesById = useMemo(()=>{
+        if(instances) return mapInstancesById(instances);
+        return {};
+    }, [instances]);
 
     let [filehostBackupList, setFilehostBackupList] = useState([] as FilehostBackupInformation[]);
+
+    // Load filehost list to resolve labels
+    useEffect(()=>{
+        if(!ready) return;
+        if(!workers) throw new Error("Workers not initialized");
+        workers.connection.getFilehostList()
+            .then(response=>{
+                if(response.ok) {
+                    setFilehosts(response.list);
+                } else {
+                    console.error("Error loading filehosts: ", response.err);
+                }
+            })
+            .catch(err=>console.error("Error loading filehosts", err));
+    }, [ready, workers, setFilehosts]);
 
     useEffect(()=>{
         if(!ready) return;
@@ -59,11 +84,19 @@ export function FilehostBackupList() {
     }, [ready, workers, setFilehostBackupList]);
 
 
-    let filehostElems = useMemo(()=>{
+    const filehostElems = useMemo(()=>{
         if(!filehostBackupList) return null;
 
-        let filehostBackupListCopy = filehostBackupList.map(item=>{
-            let label = item.filehost_id;
+        console.debug("Filehosts: ", filehosts)
+        const filehostBackupListCopy = filehostBackupList.map(item=>{
+            // Try to find filehost info from the store for a proper label
+            const filehostInfo = filehosts?.find(fh => fh.filehost_id === item.filehost_id);
+            let label = filehostInfo?.url_external;
+            if(!label && filehostInfo?.instance_id) {
+                const instanceInfo = instancesById[filehostInfo.instance_id];
+                label = instanceInfo?.system_state.host?.hostname;
+            }
+            if (!label) label = item.filehost_id; // Fallback
             return {...item, label};
         })
         filehostBackupListCopy.sort((a, b)=>a.label.localeCompare(b.label));
@@ -89,7 +122,7 @@ export function FilehostBackupList() {
                 </div>
             )
         });
-    }, [filehostBackupList]);
+    }, [filehostBackupList, instancesById, filehosts]);
 
     if(!filehostBackupList) return null;
     return <>{filehostElems}</>;

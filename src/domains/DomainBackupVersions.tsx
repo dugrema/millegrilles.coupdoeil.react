@@ -1,10 +1,13 @@
-import React, { Dispatch, MouseEvent, useCallback, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import useWorkers from "../workers/workers";
 import useConnectionStore from "../connectionStore";
 import { BackupDomainVersions, FilehostBackupDomainVersions } from "../workers/connection.worker";
 import { formatDate } from '../utilities/dateUtils';
+import useFilehostStore from '../filehosting/filehostingStore';
+import useInstanceStore from '../instances/instanceStore';
+import { mapInstancesById } from '../filehosting/FileHosting';
 
 function DomainBackupVersions(props: {back: string}) {
 
@@ -16,6 +19,22 @@ function DomainBackupVersions(props: {back: string}) {
 
     let workers = useWorkers();
     let ready = useConnectionStore(state=>state.connectionAuthenticated);
+    const setFilehosts = useFilehostStore(state => state.setFilehosts);
+
+    // Load filehost list to resolve labels
+    useEffect(()=>{
+        if(!ready) return;
+        if(!workers) throw new Error("Workers not initialized");
+        workers.connection.getFilehostList()
+            .then(response=>{
+                if(response.ok) {
+                    setFilehosts(response.list);
+                } else {
+                    console.error("Error loading filehosts: ", response.err);
+                }
+            })
+            .catch(err=>console.error("Error loading filehosts", err));
+    }, [ready, workers, setFilehosts]);
 
     useEffect(()=>{
         if(!workers || !ready || !domainName) return;
@@ -89,20 +108,33 @@ function DomainBackupVersions(props: {back: string}) {
 export default DomainBackupVersions;
 
 function Filehosts(props: {value: FilehostBackupDomainVersions[] | null, current: string | null}) {
+    const filehosts = useFilehostStore(state => state.filehosts);
+    const instances = useInstanceStore(state => state.instances);
+    const instancesById = useMemo(()=>{
+        if(instances) return mapInstancesById(instances);
+        return {};
+    }, [instances]);
 
     let { value, current } = props;
 
     let filehostsElem = useMemo(()=>{
         if(!value) return <div className="text-slate-400">Loading ...</div>;
 
-        let filehosts = value.map(item=>{
-            let label = item.filehost_id;
+        let filehostsList = value.map(item=>{
+            // Try to find filehost info from the store for a proper label
+            const filehostInfo = filehosts?.find(fh => fh.filehost_id === item.filehost_id);
+            let label = filehostInfo?.url_external;
+            if(!label && filehostInfo?.instance_id) {
+                const instanceInfo = instancesById[filehostInfo.instance_id];
+                label = instanceInfo?.system_state.host?.hostname;
+            }
+            if (!label) label = item.filehost_id; // Fallback
             return {...item, label};
         });
 
-        filehosts.sort((a, b)=>a.label.localeCompare(b.label));
+        filehostsList.sort((a, b)=>a.label.localeCompare(b.label));
 
-        return filehosts.map(item=>{
+        return filehostsList.map(item=>{
             return (
                 <div key={item.filehost_id} className="mb-8 last:mb-0">
                     <div className="flex items-center justify-between mb-3 px-1">
@@ -112,7 +144,7 @@ function Filehosts(props: {value: FilehostBackupDomainVersions[] | null, current
                 </div>
             )
         })
-    }, [value, current])
+    }, [value, current, instancesById, filehosts])
 
     return (
         <div className="space-y-6">
