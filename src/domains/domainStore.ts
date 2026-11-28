@@ -3,10 +3,6 @@ import { devtools } from 'zustand/middleware';
 import { Domain } from '../workers/connection.worker';
 
 export type DomainStore = Domain & {
-    rebuilding?: boolean,
-    rebuildDone?: boolean,
-    rebuildPosition?: number,
-    rebuildTotalTransactions?: number,
     backupRunning?: boolean,
     backupResult?: boolean,
     backupMessage?: string | null,

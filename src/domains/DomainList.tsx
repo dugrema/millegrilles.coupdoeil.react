@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import useDomainStore, { DomainStore } from './domainStore';
-import { MouseEvent, useCallback, useMemo } from 'react';
+import { useMemo, useCallback } from 'react';
 import { DomainBackupInformation } from '../workers/connection.worker';
 import { ConditionalFormatters } from 'millegrilles.reactdeps.typescript';
 import useWorkers from '../workers/workers';
@@ -12,12 +12,6 @@ function DomainList() {
 
     const workers = useWorkers();
     const ready = useConnectionStore(state=>state.connectionAuthenticated);
-
-    const rebuildHandler = useCallback(async (domaine: string) => {
-        if(!ready || !workers) throw new Error("workers not initialized");
-        const response = await workers.connection.rebuildDomain(domaine);
-        if(response.ok !== true) throw new Error('Error starting rebuild: ' + response.err);
-    }, [workers, ready]);
 
     const domainBackupHandler = useCallback(async (domaine: string) => {
         if(!ready || !workers) throw new Error("workers not initialized");
@@ -77,7 +71,7 @@ function DomainList() {
                 <h2 className='text-lg font-bold text-slate-300 mb-4 border-b border-slate-700 pb-2 flex items-center'>
                     <span className='mr-2'>📋</span> Domain list
                 </h2>
-                <DomainListSection rebuild={rebuildHandler} backup={domainBackupHandler} delete={domainDeleteHandler} />
+                <DomainListSection backup={domainBackupHandler} delete={domainDeleteHandler} />
             </section>
         </div>
     );
@@ -86,14 +80,13 @@ function DomainList() {
 export default DomainList;
 
 type DomainListSectionProps = {
-    rebuild?: (domaine: string) => Promise<void>,
     backup?: (domaine: string) => Promise<void>,
     delete?: (domaine: string) => Promise<void>,
 }
 
 export function DomainListSection(props: DomainListSectionProps) {
     
-    let { rebuild, backup, delete: deleteHandler } = props;
+    const { backup, delete: deleteHandler } = props;
 
     let domains = useDomainStore(state=>state.domains);
 
@@ -102,8 +95,8 @@ export function DomainListSection(props: DomainListSectionProps) {
         // Sort
         let domainCopy = [...domains];
         domainCopy.sort(sortDomains);
-        return domainCopy.map(item=><DomainItem key={item.domaine} value={item} rebuild={rebuild} backup={backup} delete={deleteHandler} />)
-    }, [domains, rebuild, backup]);
+        return domainCopy.map(item=><DomainItem key={item.domaine} value={item} backup={backup} delete={deleteHandler} />)
+    }, [domains, backup]);
 
     return (
         <div className="overflow-x-auto">
@@ -133,14 +126,13 @@ export function DomainListSection(props: DomainListSectionProps) {
 
 type DomainItemProps = {
     value: DomainStore,
-    rebuild?: (domaine: string) => Promise<void>,
     backup?: (domaine: string) => Promise<void>,
     delete?: (domaine: string) => Promise<void>,
 }
 
 function DomainItem(props: DomainItemProps) {
 
-    const { value, rebuild, backup, delete: deleteHandler } = props;
+    const { value, backup, delete: deleteHandler } = props;
 
     const ready = useConnectionStore(state=>state.connectionAuthenticated);
     const instances = useInstanceStore(state=>state.instances);
@@ -150,12 +142,6 @@ function DomainItem(props: DomainItemProps) {
         if(!value.domaine) throw new Error("domaine not provided");
         await backup(value.domaine);
     }, [backup, value.domaine]);
-
-    const rebuildHandler = useCallback(async () => {
-        if(!rebuild) throw new Error("rebuild method not provided");
-        if(!value.domaine) throw new Error("domaine not provided");
-        await rebuild(value.domaine);
-    }, [value.domaine, rebuild]);
 
     const deleteHandlerInner = useCallback(async () => {
         if(!deleteHandler) throw new Error("delete method not provided");
@@ -200,10 +186,6 @@ function DomainItem(props: DomainItemProps) {
                             forceErrorStatus={!!value.backupMessage}>Backup</ActionButton>
                     :
                         <></>}
-                    {rebuild?
-                        <ActionButton onClick={rebuildHandler} disabled={!ready || !!value.rebuilding}>Rebuild</ActionButton>
-                    :
-                        <></>}
                     <ActionButton onClick={deleteHandlerInner} disabled={!ready}>Delete</ActionButton>
                 </div>
             </td>
@@ -221,31 +203,12 @@ export function sortDomains(a: DomainStore | DomainBackupInformation | null, b: 
 function DomainStatus(props: {value: DomainStore}) {
     let { value } = props;
 
-    let rebuildPct = useMemo(()=>{
-        if(value.rebuilding) {
-            let { rebuildPosition, rebuildTotalTransactions } = value;
-            if(typeof(rebuildPosition) === 'number' && typeof(rebuildTotalTransactions) === 'number') {
-                return Math.floor(rebuildPosition / rebuildTotalTransactions * 100.0);
-            }
-            return 0;
-        }
-        return 100;
-    }, [value]) as number;
-
     let backupStatus = useMemo(()=>{
         if(!value.backupRunning && !value.backupResult && !value.backupMessage) return null;
         if(value.backupMessage) return value.backupMessage;
         if(value.backupRunning) return 'Backup running';
         if(value.backupResult) return 'Backup done';
     }, [value]);
-
-    if(value.rebuildDone) {
-        return <span className="text-green-400 text-xs">Rebuild complete</span>;
-    }
-
-    if(value.rebuilding) {
-        return <span className="text-blue-400 text-xs">Rebuilding ({rebuildPct}%)</span>;
-    }
 
     if(backupStatus) return <span className="text-amber-400 text-xs">{backupStatus}</span>;
 

@@ -499,10 +499,7 @@ export class AppsConnectionWorker extends ConnectionWorker {
         return this.connection.sendCommand({domaine: domain, version}, DOMAINE_CORETOPOLOGIE, 'setBackupDomainVersion');
     }
 
-    async rebuildDomain(domain: string, keys?: keymaster.EncryptionBase64Result, version?: string | null) {
-        if(!this.connection) throw new Error("Connection is not initialized");
-        return this.connection.sendCommand({cles_chiffrees: keys, version}, domain, 'regenerer') as Promise<ResponseGetDomainBackupInformation>;
-    }
+    // rebuildDomain removed: rebuild feature no longer used in the UI.
 
     async pingDomain(domain: string) {
         if(!this.connection) throw new Error("Connection is not initialized");

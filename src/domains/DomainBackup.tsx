@@ -1,12 +1,9 @@
-import axios from 'axios';
 import { Link } from 'react-router-dom';
 import useWorkers from '../workers/workers';
-import React, { MouseEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import useConnectionStore from '../connectionStore';
 import { DomainBackupInformation, FilehostBackupInformation } from '../workers/connection.worker';
 import { sortDomains } from './DomainList';
-import ActionButton from '../components/ActionButton';
-import { messageStruct } from 'millegrilles.cryptography';
 import { formatDate } from '../utilities/dateUtils';
 
 function DomainBackup() {
@@ -30,11 +27,6 @@ function DomainBackup() {
                 <h2 className='text-lg font-bold text-slate-300 mb-4 border-b border-slate-700 pb-2 flex items-center'>
                     <span className='mr-2'>💾</span> Backup files for each domain
                 </h2>
-                <p className='text-slate-400 text-sm mb-4'>
-                    You can download an archive for each domain by clicking on the domain name. 
-                    Each domain tar file contains .mgbak encrypted archives. These archives
-                    can only be used with the system's master key.
-                </p>
                 <FilehostBackupList />
             </section>
         </div>
@@ -88,7 +80,7 @@ export function FilehostBackupList() {
                         )}
                     </div>
                     {item.ok?
-                        <DomainBackupList value={item.domains} url={item.url} />
+                        <DomainBackupList value={item.domains} />
                         :
                         <div className="bg-red-900/20 border border-red-700/50 p-4 rounded-xl text-red-400 text-sm text-center">
                             No information available for this filehost
@@ -103,24 +95,8 @@ export function FilehostBackupList() {
     return <>{filehostElems}</>;
 }
 
-function DomainBackupList(props: {value: DomainBackupInformation[] | null | undefined, url: string | null | undefined}) {
+function DomainBackupList(props: {value: DomainBackupInformation[] | null | undefined}) {
     let domainBackupList = props.value;
-    let url = props.url;
-
-    let workers = useWorkers();
-    let ready = useConnectionStore(state=>state.connectionAuthenticated);
-
-    let downloadHandler = useCallback(async (e: MouseEvent<HTMLButtonElement>)=>{
-        if(!workers || !ready) throw new Error("workers not initialized");
-        if(!url) throw new Error("No filehost url provided");
-
-        let value = e.currentTarget.value;
-        await workers.connection.authenticateFilehost(url);
-
-        let fileUrl = new URL(url + '/backup_v2/tar/' + value)
-        console.debug("Download domain backup file %s", fileUrl.href);
-        window.location.href = fileUrl.href;
-    }, [workers, ready, url]);
 
     let listElems = useMemo(()=>{
         if(!domainBackupList || domainBackupList.length === 0) return (
@@ -136,14 +112,7 @@ function DomainBackupList(props: {value: DomainBackupInformation[] | null | unde
 
             return (
                 <tr key={item.domaine} className="hover:bg-slate-700/30 transition-colors border-b border-slate-700/50 last:border-0">
-                    <td className="px-4 py-3 text-white font-medium">
-                        {item.domaine}
-                        {url && (
-                            <ActionButton onClick={downloadHandler} value={item.domaine} className="ml-2 px-2 py-1 text-xs">
-                                Download
-                            </ActionButton>
-                        )}
-                    </td>
+                    <td className="px-4 py-3 text-white font-medium">{item.domaine}</td>
                     <td className="px-4 py-3 text-slate-400">
                         {formatDate(item.concatene?.date as any, true)}
                     </td>
@@ -151,11 +120,15 @@ function DomainBackupList(props: {value: DomainBackupInformation[] | null | unde
                         {formatDate(item.transaction_plus_recente as any, true)}
                     </td>
                     <td className="px-4 py-3 text-slate-400">{item.nombre_transactions}</td>
-                    <td className="px-4 py-3 text-slate-400">{item.concatene?.version}</td>
+                    <td className="px-4 py-3">
+                        <Link to={`/coupdoeil2/domains/backup/versions/${item.domaine}`} className='text-blue-400 hover:text-blue-300 font-medium'>
+                            {item.concatene?.version}
+                        </Link>
+                    </td>
                 </tr>
             )
         });
-    }, [domainBackupList, url]);
+    }, [domainBackupList]);
 
     return (
         <div className="overflow-x-auto mt-2">

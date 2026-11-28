@@ -73,8 +73,6 @@ async function processEvent(workers: AppWorkers | null, event: SubscriptionMessa
     let action = event.routingKey.split('.').pop();
     if(action === 'presenceDomaine') {
         processEventPresenceDomaine(eventDomains, updateDomain);
-    } else if(action === 'regeneration') {
-        processEventRebuildDomain(eventDomains, updateDomain);
     } else if(action === 'backupMaj') {
         processEventBackupDomain(eventDomains, updateDomain);
     } else {
@@ -114,34 +112,4 @@ function processEventBackupDomain(eventDomains: DomaineEventCallback, updateDoma
     else if(message.done && message.ok) backupUpdate.backupMessage = null;  // Reset
     updateDomain(backupUpdate);
 }
-
-type RebuildMessage = messageStruct.MilleGrillesMessage & {
-    domaine: string,
-    event: string,
-    position?: number,
-    stats_backup?: {
-        nombre_transactions: number,
-    },
-    termine?: boolean,
-}
-
-function processEventRebuildDomain(eventDomains: DomaineEventCallback, updateDomain: (update: Domain)=>void) {
-    let message = eventDomains.message as RebuildMessage;
-
-    let rebuildEvent = message.event;
-    if(!rebuildEvent) return;  // Nothing to do
-
-    let statusUpdate = {domaine: message.domaine, rebuilding: message.termine === false, rebuildDone: false} as DomainStore;
-    let done = message.termine === true;
-    if(done) statusUpdate.rebuildDone = true;
-
-    let position = message.position;
-    let transactionCount = message?.stats_backup?.nombre_transactions;
-    if(typeof(position) === 'number' && typeof(transactionCount) === 'number') {
-        // Update count
-        statusUpdate.rebuildPosition = position;
-        statusUpdate.rebuildTotalTransactions = transactionCount;
-    }
-
-    updateDomain(statusUpdate);
-}
+// RebuildMessage type removed: rebuild feature no longer used in the UI.
