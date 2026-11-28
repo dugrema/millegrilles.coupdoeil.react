@@ -189,10 +189,6 @@ export class AppsEncryptionWorker {
         return cles;
     }
 
-    async decryptCaEncryptedKey(masterKey: Uint8Array, caEncryptedKey: string | Uint8Array) {
-        return await keymaster.decryptKey(caEncryptedKey, masterKey);
-    }
-
     async encryptKeyForPublicKey(secretKey: Uint8Array, pkBytes: Uint8Array) {
         return await x25519.encryptEd25519(secretKey, pkBytes);
     }
@@ -228,45 +224,6 @@ export class AppsEncryptionWorker {
         }
 
         return completeBuffer;
-    }
-
-    async decryptCaKeysToBase64Nopad(masterKey: Uint8Array, keys: {[key: string]: keymaster.DomainSignature}, domain?: string): Promise<{[key: string]: string}> {
-        let decryptedKeys = {} as {[key: string]: string};
-
-        let cleIds = Object.keys(keys);
-        for(let cleId of cleIds) {
-            let key = keys[cleId];
-
-            if(domain && !key.domaines.includes(domain)) {
-                console.warn("decryptKeys Domain signature does not match %s, skip", domain);
-                continue;
-            }
-
-            // Decrypt the key
-            let caEncryptedKey = key.ca;
-            if(!caEncryptedKey) {
-                console.warn("No CA key for %s, skip", cleId);
-                continue;
-            }
-
-            let secretKey = await keymaster.decryptKey(caEncryptedKey, masterKey);
-            if(domain) {
-                try {
-                    // Assign object prototype to check key validity
-                    Object.setPrototypeOf(key, keymaster.DomainSignature.prototype);
-                    await key.verify(secretKey);
-                } catch(err) {
-                    console.warn("Key signature for %s invalid, skip: %O", cleId, err);
-                    continue;
-                }
-            }
-
-            // The key is good and matches the signature. We can use it.
-            let secretKeyString = multiencoding.encodeBase64Nopad(secretKey);
-            decryptedKeys[cleId] = secretKeyString;
-        }        
-
-        return decryptedKeys;
     }
 
 }

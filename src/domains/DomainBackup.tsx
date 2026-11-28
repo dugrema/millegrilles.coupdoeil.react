@@ -151,11 +151,7 @@ function DomainBackupList(props: {value: DomainBackupInformation[] | null | unde
                         {formatDate(item.transaction_plus_recente as any, true)}
                     </td>
                     <td className="px-4 py-3 text-slate-400">{item.nombre_transactions}</td>
-                    <td className="px-4 py-3">
-                        <Link to={`/coupdoeil2/domains/restore/versions/${item.domaine}`} className='text-blue-400 hover:text-blue-300 font-medium'>
-                            {item.concatene?.version}
-                        </Link>
-                    </td>
+                    <td className="px-4 py-3 text-slate-400">{item.concatene?.version}</td>
                 </tr>
             )
         });

@@ -62,11 +62,6 @@ export type ResponseGetDomainBackupInformation = MessageResponse & {
     list: Array<FilehostBackupInformation>,
 };
 
-export type ResponseGetNonDecryptableKeyBatch = MessageResponse & {
-    cles?: Array<{cle_id: string, signature: keymaster.DomainSignature}>,
-    idx?: number,
-};
-
 export type DiskInformation = {
     mountpoint: string,
     total: number,
@@ -281,8 +276,6 @@ export type RequestConfigurationGetPropertiesResponse = MessageResponse & {
     secret_key?: string,
     done: boolean,
 };
-
-export type GetNonDecryptableKeyCount = MessageResponse & { compte?: number };
 
 export type FileHostCount = {count?: number, size?: number};
 
@@ -526,15 +519,7 @@ export class AppsConnectionWorker extends ConnectionWorker {
         return this.connection.sendCommand({domain_name: domain}, DOMAINE_CORETOPOLOGIE, 'deleteDomain');
     }
 
-    async getNonDecryptableKeyCount() {
-        if(!this.connection) throw new Error("Connection is not initialized");
-        return await this.connection.sendRequest({}, DOMAINE_MAITREDESCLES, 'compterClesNonDechiffrables') as GetNonDecryptableKeyCount;
-    }
-
-    async getNonDecryptableKeyBatch(skip: number, limit: number) {
-        if(!this.connection) throw new Error("Connection is not initialized");
-        return this.connection.sendRequest({skip, limite: limit}, DOMAINE_MAITREDESCLES, 'clesNonDechiffrablesV2') as ResponseGetNonDecryptableKeyBatch;
-    }
+    // getNonDecryptableKeyCount / getNonDecryptableKeyBatch removed: only used by restore flow.
 
     async sendEncryptedKeyBatch(keyBatch: encryption.EncryptedData, nowait: boolean) {
         if(!this.connection) throw new Error("Connection is not initialized");
@@ -785,11 +770,6 @@ export class AppsConnectionWorker extends ConnectionWorker {
     }
 
     // Generic
-
-    async saveKeyToKeyMaster(encryptedKey: {[keymasterId: string]: string}, caKey: keymaster.DomainSignature) {
-        if(!this.connection) throw new Error("Connection is not initialized");
-        return this.connection.sendCommand({cles: encryptedKey, signature: caKey}, DOMAINE_MAITREDESCLES, 'ajouterCleDomaines');
-    }
 
     async authenticateFilehost(url: string) {
         // Authenticate with filehost
