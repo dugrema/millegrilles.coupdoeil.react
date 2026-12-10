@@ -195,8 +195,11 @@ async function authenticateConnectionWorker(workers: AppWorkers, username: strin
     }
 
     // Initialize the message factory with the user's information.
-    let { privateKey, certificate } = certificateInfo;
-    await workers.connection.prepareMessageFactory(privateKey, certificate);
+    // v2: the certificate's independent X25519 private key (if present — absent on
+    // legacy certificates) enables decryption of V2 key entries in encrypted
+    // replies (dechiffrage.clesV2 — D-027).
+    let { privateKey, certificate, x25519PrivateKey } = certificateInfo;
+    await workers.connection.prepareMessageFactory(privateKey, certificate, x25519PrivateKey ?? undefined);
 
     // Authenticate the connection
     if(!await workers.connection.authenticate(reconnect)) throw new Error('Authentication failed (api mapping)');
